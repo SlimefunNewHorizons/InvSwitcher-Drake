@@ -31,9 +31,10 @@ jobs:
           path: ~/.m2
           key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2
-      - name: Build and analyze
+      - name: Build
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           MAVEN_OPTS: "-XX:+EnableDynamicAgentLoading"
-        run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+        # SonarCloud analysis removed: the fork has no SONAR_TOKEN, so it could never pass.
+        run: mvn -B verify
