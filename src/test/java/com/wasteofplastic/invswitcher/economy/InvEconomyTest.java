@@ -341,4 +341,20 @@ class InvEconomyTest {
         when(addon.getWorldGroup("galactifun_space")).thenReturn("grouped");
         org.junit.jupiter.api.Assertions.assertEquals("grouped", store.getMoneyKey(player, dimension));
     }
+
+    @Test
+    void failClosedUnknownWorldRejectsSharedFallback() {
+        addon.getSettings().setFailClosedUnknownWorlds(true);
+        InvEconomy failClosed = new InvEconomy(addon, null);
+        when(addon.getWorlds()).thenReturn(Set.of(world));
+        World unknown = mock(World.class);
+        when(unknown.getName()).thenReturn("unknown_dimension");
+        when(player.getWorld()).thenReturn(unknown);
+
+        assertEquals(0D, failClosed.getBalance(player));
+        assertFalse(failClosed.depositPlayer(player, 100.0).transactionSuccess());
+        assertFalse(failClosed.withdrawPlayer(player, 10.0).transactionSuccess());
+        assertFalse(failClosed.depositPlayer(player, "unknown_dimension", 50.0).transactionSuccess());
+        assertFalse(store.getStorageObject(playerUUID).hasMoney(Store.DEFAULT_WORLD_KEY));
+    }
 }

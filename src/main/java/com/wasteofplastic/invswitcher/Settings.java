@@ -96,6 +96,9 @@ public class Settings implements ConfigObject {
     @ConfigComment("plugin (e.g. EssentialsX). Disable to make InvSwitcher the sole economy for every world.")
     @ConfigEntry(path = "economy.delegate-unmanaged-worlds")
     private boolean delegateUnmanagedWorlds = true;
+
+    @ConfigEntry(path = "options.fail-closed-unknown-worlds")
+    private boolean failClosedUnknownWorlds = false;
     @ConfigComment("Money keys with no real economy: balance is always 0 and transactions fail.")
     @ConfigEntry(path = "economy.no-economy-keys")
     private List<String> noEconomyKeys = new ArrayList<>();
@@ -331,6 +334,14 @@ public class Settings implements ConfigObject {
     public void setImportExistingBalances(boolean importExistingBalances) {
         this.importExistingBalances = importExistingBalances;
     }
+    public boolean isFailClosedUnknownWorlds() {
+        return failClosedUnknownWorlds;
+    }
+
+    public void setFailClosedUnknownWorlds(boolean failClosedUnknownWorlds) {
+        this.failClosedUnknownWorlds = failClosedUnknownWorlds;
+    }
+
     public boolean isDelegateUnmanagedWorlds() {
         return delegateUnmanagedWorlds;
     }

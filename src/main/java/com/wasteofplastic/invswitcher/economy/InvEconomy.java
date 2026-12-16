@@ -40,6 +40,7 @@ public class InvEconomy implements Economy {
     private static final String NEGATIVE_SET = "Cannot set a negative balance";
     private static final String INSUFFICIENT_FUNDS = "Insufficient funds";
     private static final String NO_ECONOMY = "There is no economy here";
+    private static final String UNMANAGED_WORLD_FAIL_CLOSED = "Economy unavailable in unmanaged world";
     // Debug message fragments, factored out to avoid duplicated string literals.
     private static final String DBG_KEY = " key=";
     private static final String DBG_AMOUNT = " amount=";
@@ -339,7 +340,8 @@ public class InvEconomy implements Economy {
         String key = currentKey(player);
         debug("getBalance " + who(player) + DBG_KEY + key + routeSuffix(key, ""));
         if (key == null) {
-            return delegating() ? delegate().getBalance(player) : readSelf(player, Store.DEFAULT_WORLD_KEY);
+            if (delegating()) return delegate().getBalance(player);
+            return settings().isFailClosedUnknownWorlds() ? 0D : readSelf(player, Store.DEFAULT_WORLD_KEY);
         }
         return readSelf(player, key);
     }
@@ -351,7 +353,8 @@ public class InvEconomy implements Economy {
         }
         String key = worldKey(player, worldName);
         if (key == null) {
-            return delegating() ? delegate().getBalance(player, worldName) : readSelf(player, Store.DEFAULT_WORLD_KEY);
+            if (delegating()) return delegate().getBalance(player, worldName);
+            return settings().isFailClosedUnknownWorlds() ? 0D : readSelf(player, Store.DEFAULT_WORLD_KEY);
         }
         return readSelf(player, key);
     }
@@ -374,7 +377,9 @@ public class InvEconomy implements Economy {
         String key = currentKey(player);
         debug("withdrawPlayer " + who(player) + DBG_AMOUNT + amount + DBG_KEY + key + routeSuffix(key, ROUTE_SELF));
         if (key == null) {
-            return delegating() ? delegate().withdrawPlayer(player, amount)
+            if (delegating()) return delegate().withdrawPlayer(player, amount);
+            return settings().isFailClosedUnknownWorlds()
+                    ? new EconomyResponse(0, 0, ResponseType.FAILURE, UNMANAGED_WORLD_FAIL_CLOSED)
                     : withdrawSelf(player, Store.DEFAULT_WORLD_KEY, amount);
         }
         return withdrawSelf(player, key, amount);
@@ -389,7 +394,9 @@ public class InvEconomy implements Economy {
         debug("withdrawPlayer(world) " + who(player) + " world=" + worldName + DBG_AMOUNT + amount + DBG_KEY + key
                 + routeSuffix(key, ROUTE_SELF));
         if (key == null) {
-            return delegating() ? delegate().withdrawPlayer(player, worldName, amount)
+            if (delegating()) return delegate().withdrawPlayer(player, worldName, amount);
+            return settings().isFailClosedUnknownWorlds()
+                    ? new EconomyResponse(0, 0, ResponseType.FAILURE, UNMANAGED_WORLD_FAIL_CLOSED)
                     : withdrawSelf(player, Store.DEFAULT_WORLD_KEY, amount);
         }
         return withdrawSelf(player, key, amount);
@@ -400,7 +407,9 @@ public class InvEconomy implements Economy {
         String key = currentKey(player);
         debug("depositPlayer " + who(player) + DBG_AMOUNT + amount + DBG_KEY + key + routeSuffix(key, ROUTE_SELF));
         if (key == null) {
-            return delegating() ? delegate().depositPlayer(player, amount)
+            if (delegating()) return delegate().depositPlayer(player, amount);
+            return settings().isFailClosedUnknownWorlds()
+                    ? new EconomyResponse(0, 0, ResponseType.FAILURE, UNMANAGED_WORLD_FAIL_CLOSED)
                     : depositSelf(player, Store.DEFAULT_WORLD_KEY, amount);
         }
         return depositSelf(player, key, amount);
@@ -412,7 +421,9 @@ public class InvEconomy implements Economy {
         debug("depositPlayer(world) " + who(player) + " world=" + worldName + DBG_AMOUNT + amount + DBG_KEY + key
                 + routeSuffix(key, ROUTE_SELF));
         if (key == null) {
-            return delegating() ? delegate().depositPlayer(player, worldName, amount)
+            if (delegating()) return delegate().depositPlayer(player, worldName, amount);
+            return settings().isFailClosedUnknownWorlds()
+                    ? new EconomyResponse(0, 0, ResponseType.FAILURE, UNMANAGED_WORLD_FAIL_CLOSED)
                     : depositSelf(player, Store.DEFAULT_WORLD_KEY, amount);
         }
         return depositSelf(player, key, amount);
