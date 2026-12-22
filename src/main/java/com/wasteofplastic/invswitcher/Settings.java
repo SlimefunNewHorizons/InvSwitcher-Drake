@@ -20,6 +20,7 @@ public class Settings implements ConfigObject {
 
     @ConfigComment("")
     @ConfigComment("Extra worlds that share a modality's data, as regex=key (key is the overworld name).")
+    @ConfigComment("Use @inherit as the key (e.g. em_.*=@inherit) so worlds keep the player's current modality.")
     @ConfigEntry(path = "world-groups")
     private List<String> worldGroups = new ArrayList<>();
 

@@ -1077,4 +1077,115 @@ class StoreTest {
         assertFalse(s.isRestoringAdvancements(playerUUID), "isRestoringAdvancements must be cleared after restore");
     }
 
+    @Test
+    void testInheritWorldUsesCurrentKeyAndWorldPart() throws Exception {
+        sets.setStatistics(false);
+        sets.setAdvancements(false);
+        sets.setIslandsActive(true);
+        sets.setIslandsInventory(true);
+        sets.setIslandsHealth(false);
+        sets.setIslandsEnderChest(true);
+        Database<InventoryStorage> db = injectMockDatabase();
+
+        World emWorld = mock(World.class);
+        when(emWorld.getName()).thenReturn("em_christmas_arena");
+        bentoboxWorlds.add(emWorld);
+        when(addon.isInheritWorld("em_christmas_arena")).thenReturn(true);
+
+        s.setCurrentKeyIfAbsent(player, "oneblock_world/isl-1");
+        assertEquals("oneblock_world/isl-1", s.getStorageKey(player, emWorld));
+
+        try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class, Mockito.RETURNS_MOCKS)) {
+            s.storeAndSave(player, emWorld, false);
+            s.syncEnderChest(player, emWorld);
+        }
+
+        InventoryStorage stored = s.getStorageObject(playerUUID);
+        assertEquals("oneblock_world/isl-1", stored.getLastKey());
+        assertEquals("oneblock_world", stored.getLastModality());
+        assertTrue(stored.getInventory().containsKey("oneblock_world/isl-1"));
+        assertTrue(stored.getHealth().containsKey("oneblock_world"));
+        assertTrue(stored.getEnderChest().containsKey("oneblock_world/isl-1"));
+        assertFalse(stored.getInventory().containsKey("@inherit"));
+        assertFalse(stored.getHealth().containsKey("@inherit"));
+        verify(db, atLeastOnce()).saveObjectAsync(stored);
+    }
+
+    @Test
+    void testInheritWorldLogoutAndRejoinUsesPersistedLastKey() throws Exception {
+        sets.setStatistics(false);
+        sets.setAdvancements(false);
+        Database<InventoryStorage> db = injectMockDatabase();
+
+        World emWorld = mock(World.class);
+        when(emWorld.getName()).thenReturn("em_christmas_arena");
+        bentoboxWorlds.add(emWorld);
+        when(addon.isInheritWorld("em_christmas_arena")).thenReturn(true);
+
+        InventoryStorage persisted = new InventoryStorage();
+        persisted.setUniqueId(playerUUID.toString());
+        persisted.setLastKey("oneblock_world");
+        persisted.setInventory("oneblock_world", List.of(new ItemStack(Material.DIAMOND)));
+        when(db.objectExists(playerUUID.toString())).thenReturn(true);
+        when(db.loadObject(playerUUID.toString())).thenReturn(persisted);
+
+        s.removeFromCache(player);
+        assertTrue(s.isWorldStored(player, emWorld));
+        assertEquals("oneblock_world", s.getStorageKey(player, emWorld));
+
+        try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class, Mockito.RETURNS_MOCKS)) {
+            s.getInventory(player, emWorld);
+        }
+
+        assertEquals("oneblock_world", s.getCurrentKey(player));
+        verify(player.getInventory(), atLeastOnce()).setContents(any(ItemStack[].class));
+    }
+
+    @Test
+    void testInheritWorldUnknownOriginFallsBackToDefaultAndLogsOnce() {
+        World emWorld = mock(World.class);
+        when(emWorld.getName()).thenReturn("em_christmas_arena");
+        bentoboxWorlds.add(emWorld);
+        when(addon.isInheritWorld("em_christmas_arena")).thenReturn(true);
+
+        assertEquals(Store.DEFAULT_WORLD_KEY, s.getStorageKey(player, emWorld));
+        assertEquals(Store.DEFAULT_WORLD_KEY, s.getStorageKey(player, emWorld));
+        verify(addon, times(1)).logWarning(any(String.class));
+    }
+
+    @Test
+    void testInheritWorldMoneyKeyUsesOriginModality() throws Exception {
+        Database<InventoryStorage> db = injectMockDatabase();
+        World emWorld = mock(World.class);
+        when(emWorld.getName()).thenReturn("em_christmas_arena");
+        bentoboxWorlds.add(emWorld);
+        when(addon.isInheritWorld("em_christmas_arena")).thenReturn(true);
+        when(player.getPlayer()).thenReturn(player);
+
+        // Online player with island-scoped currentKey
+        s.setCurrentKeyIfAbsent(player, "oneblock_world/isl-1");
+        sets.setIslandsActive(true);
+        sets.setIslandsMoney(false);
+        assertEquals("oneblock_world", s.getMoneyKey(player, emWorld));
+
+        sets.setIslandsMoney(true);
+        assertEquals("oneblock_world/isl-1", s.getMoneyKey(player, emWorld));
+
+        // Offline player falls back to persisted lastKey
+        s.removeFromCache(player);
+        InventoryStorage persisted = new InventoryStorage();
+        persisted.setUniqueId(playerUUID.toString());
+        persisted.setLastKey("clasico");
+        when(db.objectExists(playerUUID.toString())).thenReturn(true);
+        when(db.loadObject(playerUUID.toString())).thenReturn(persisted);
+        org.bukkit.OfflinePlayer offline = mock(org.bukkit.OfflinePlayer.class);
+        when(offline.getUniqueId()).thenReturn(playerUUID);
+        when(offline.getPlayer()).thenReturn(null);
+        assertEquals("clasico", s.getMoneyKey(offline, emWorld));
+
+        // Origin "default" (unmanaged) returns null so InvEconomy treats it as unmanaged
+        s.setCurrentKeyIfAbsent(player, Store.DEFAULT_WORLD_KEY);
+        assertNull(s.getMoneyKey(player, emWorld));
+    }
+
 }

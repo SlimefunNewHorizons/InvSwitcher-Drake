@@ -132,6 +132,11 @@ public class PlayerListener implements Listener {
         }
         // If the storage keys for from and to are identical, no switch is needed (e.g. within same modality group)
         String fromKey = addon.getStore().getStorageKey(event.getPlayer(), from);
+        if (addon.isInheritWorld(to.getName())) {
+            // Preserve the origin storage key without any save/load swap
+            addon.getStore().setCurrentKeyIfAbsent(event.getPlayer(), fromKey);
+            return;
+        }
         String toKey = addon.getStore().getStorageKey(event.getPlayer(), to);
         if (Objects.equals(fromKey, toKey)) {
             return;

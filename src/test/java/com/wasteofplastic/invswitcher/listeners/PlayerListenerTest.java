@@ -763,4 +763,65 @@ class PlayerListenerTest {
         verify(event, never()).message(any());
     }
 
+    @Test
+    void testEnterInheritWorldFromModalityDoesNotSwapAndPreservesKey() {
+        World emArena = mock(World.class);
+        when(emArena.getName()).thenReturn("em_christmas_arena");
+        when(player.getWorld()).thenReturn(emArena);
+        when(addon.isInheritWorld("em_christmas_arena")).thenReturn(true);
+        when(store.getStorageKey(player, world)).thenReturn("world");
+
+        try (MockedStatic<Util> mockedUtil = mockStatic(Util.class, Mockito.RETURNS_MOCKS)) {
+            when(Util.sameWorld(emArena, world)).thenReturn(false);
+            pl.onWorldEnter(new PlayerChangedWorldEvent(player, world));
+        }
+
+        verify(store).setCurrentKeyIfAbsent(player, "world");
+        verify(store, never()).storeInventory(any(), any());
+        verify(store, never()).getInventory(any(), any());
+    }
+
+    @Test
+    void testTeleportBetweenTwoInheritWorldsDoesNotSwap() {
+        World emGuild = mock(World.class);
+        when(emGuild.getName()).thenReturn("em_adventurers_guild");
+        World emArena = mock(World.class);
+        when(emArena.getName()).thenReturn("em_christmas_arena");
+        when(player.getWorld()).thenReturn(emArena);
+        when(addon.isInheritWorld("em_adventurers_guild")).thenReturn(true);
+        when(addon.isInheritWorld("em_christmas_arena")).thenReturn(true);
+        when(store.getStorageKey(player, emGuild)).thenReturn("oneblock_world");
+
+        try (MockedStatic<Util> mockedUtil = mockStatic(Util.class, Mockito.RETURNS_MOCKS)) {
+            when(Util.sameWorld(emArena, emGuild)).thenReturn(false);
+            pl.onWorldEnter(new PlayerChangedWorldEvent(player, emGuild));
+        }
+
+        verify(store).setCurrentKeyIfAbsent(player, "oneblock_world");
+        verify(store, never()).storeInventory(any(), any());
+        verify(store, never()).getInventory(any(), any());
+    }
+
+    @Test
+    void testLeaveInheritWorldToDifferentModalitySwapsOnce() {
+        World emArena = mock(World.class);
+        when(emArena.getName()).thenReturn("em_christmas_arena");
+        World clasico = mock(World.class);
+        when(clasico.getName()).thenReturn("clasico");
+        when(player.getWorld()).thenReturn(clasico);
+        when(addon.isInheritWorld("em_christmas_arena")).thenReturn(true);
+        when(addon.isInheritWorld("clasico")).thenReturn(false);
+        when(store.getStorageKey(player, emArena)).thenReturn("world");
+        when(store.getStorageKey(player, clasico)).thenReturn("clasico");
+
+        try (MockedStatic<Util> mockedUtil = mockStatic(Util.class, Mockito.RETURNS_MOCKS)) {
+            when(Util.sameWorld(clasico, emArena)).thenReturn(false);
+            pl.onWorldEnter(new PlayerChangedWorldEvent(player, emArena));
+        }
+
+        InOrder order = Mockito.inOrder(store);
+        order.verify(store).storeInventory(player, emArena);
+        order.verify(store).getInventory(player, clasico);
+    }
+
 }

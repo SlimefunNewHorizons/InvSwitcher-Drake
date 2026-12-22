@@ -35,6 +35,8 @@ import world.bentobox.bentobox.hooks.VaultHook;
  */
 public class InvSwitcher extends Addon {
 
+    public static final String INHERIT_GROUP = "@inherit";
+
     private Store store;
 
     private Settings settings;
@@ -72,6 +74,14 @@ public class InvSwitcher extends Addon {
             }
         }
         return null;
+    }
+
+    /**
+     * @param worldName - world name
+     * @return true if this world is configured to inherit the player's current storage key
+     */
+    public boolean isInheritWorld(String worldName) {
+        return worldName != null && INHERIT_GROUP.equalsIgnoreCase(getWorldGroup(worldName));
     }
 
     /**

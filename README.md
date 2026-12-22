@@ -74,6 +74,18 @@ Este repositorio (`InvSwitcher-Drake`) es un fork downstream de fortificación y
 ### 3. 💎 Integración con `BentoBox-Drake` (`Zero-Item-Loss`)
 * Plena compatibilidad con la deserialización nativa de Data Components en Paper 1.21.11, protegiendo charms de Slimefun, armaduras personalizadas y armas con atributos al guardar o restaurar inventarios.
 
+### 4. Inherit World Groups (`@inherit`)
+Worlds created dynamically or shared across modalities (such as EliteMobs arenas/dungeons `em_*`) can be configured to inherit the player's current modality key instead of swapping to a separate empty inventory:
+
+```yaml
+world-groups:
+- em_.*=@inherit
+```
+
+- **Behavior:** Entering an `@inherit` world keeps the player's active storage key (inventory, ender chest, XP, health, food, advancements, gamemode, statistics, and Vault economy wallet) with no save/load swap. Teleporting between `@inherit` worlds also performs no swap. Leaving to a different modality saves to the origin key and loads the destination modality once.
+- **Persistence:** Logging out or restarting the server while inside an `@inherit` world persists the origin key in `lastKey` so rejoining inside the arena restores the same modality.
+- **Limits:** If a player enters or joins an `@inherit` world with no known origin key (neither active session key nor persisted `lastKey`), InvSwitcher falls back to the `default` storage key and logs a one-time warning. Per-island location detection is not performed inside `@inherit` worlds, though an already active island-scoped key (`world/islandId`) is preserved.
+
 ---
 
 ## 📦 Compilación e Instalación

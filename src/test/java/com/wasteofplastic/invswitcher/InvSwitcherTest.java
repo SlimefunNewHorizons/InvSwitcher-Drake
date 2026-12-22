@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -277,6 +278,34 @@ class InvSwitcherTest {
     @Test
     void testGetWorlds() {
         assertTrue(addon.getWorlds().isEmpty());
+    }
+
+    /**
+     * Worlds matched by {@code regex=@inherit} are hooked and marked as inherit worlds.
+     */
+    @Test
+    void testInheritWorldGroupHooksWorlds() {
+        World emWorld = Mockito.mock(World.class);
+        when(emWorld.getName()).thenReturn("em_christmas_arena");
+        when(world.getName()).thenReturn("world");
+        try (MockedStatic<Bukkit> mockedBukkit = mockStatic(Bukkit.class, Mockito.RETURNS_MOCKS)) {
+            when(Bukkit.getWorld("world")).thenReturn(world);
+            when(Bukkit.getWorlds()).thenReturn(List.of(world, emWorld));
+            when(plugin.getDataFolder()).thenReturn(new File("addons"));
+            File cfg = new File("addons/addons/InvSwitcher/config.yml");
+            cfg.getParentFile().mkdirs();
+            Files.writeString(cfg.toPath(), "worlds:\n- world\nworld-groups:\n- em_.*=@inherit\n");
+            addon.onLoad();
+            addon.allLoaded();
+            addon.onReload();
+
+            assertEquals("@inherit", addon.getWorldGroup("em_christmas_arena"));
+            assertTrue(addon.isInheritWorld("em_christmas_arena"));
+            assertFalse(addon.isInheritWorld("world"));
+            assertTrue(addon.getWorlds().contains(emWorld));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
     }
 
 }
