@@ -6,6 +6,10 @@ worlds:
 - bskyblock_world
 - clasico
 - laboratorio
+# Extra worlds that share a modality's data, as regex=key.
+# Use @inherit as the key so worlds keep the player's current modality without swapping.
+# world-groups:
+# - em_.*=@inherit
 options:
   # 
   # Per-world settings. Gamemode means Survivial, Creative, etc.

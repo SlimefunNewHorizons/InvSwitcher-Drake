@@ -95,6 +95,8 @@ public class Store {
     private final Map<UUID, Integer> pendingSaveCount = new ConcurrentHashMap<>();
     /** Players whose advancements are currently being restored by {@link #setAdvancements}. */
     private final Set<UUID> restoringAdvancements = ConcurrentHashMap.newKeySet();
+    /** Players already warned once about entering an inherit world with no known origin key. */
+    private final Set<UUID> warnedUnknownInheritOrigin = ConcurrentHashMap.newKeySet();
 
     public Store(InvSwitcher addon) {
         this.addon = addon;
@@ -137,6 +139,9 @@ public class Store {
     String getStorageKey(Player player, World world, Location location, Island island) {
         if (!addon.getWorlds().contains(world)) {
             return DEFAULT_WORLD_KEY;
+        }
+        if (isInheritWorld(world)) {
+            return resolveInheritKey(player, world);
         }
         String overworldName = getOverworldName(world);
 
@@ -181,6 +186,52 @@ public class Store {
         // Fallback: use current key if available, else world name
         String current = currentKey.get(player.getUniqueId());
         return (current != null) ? current : overworldName;
+    }
+
+    /**
+     * @param world - world
+     * @return true if the world is configured with {@link InvSwitcher#INHERIT_GROUP}
+     */
+    private boolean isInheritWorld(World world) {
+        return world != null && addon.isInheritWorld(world.getName());
+    }
+
+    /**
+     * Resolves the storage key for an inherit world from the player's active session key or
+     * persisted {@code lastKey}. Falls back to {@link #DEFAULT_WORLD_KEY} and logs once if unknown.
+     */
+    private String resolveInheritKey(Player player, World world) {
+        String current = currentKey.get(player.getUniqueId());
+        if (current != null) {
+            return current;
+        }
+        String last = getInv(player).getLastKey();
+        if (last != null && !last.isEmpty() && !InvSwitcher.INHERIT_GROUP.equalsIgnoreCase(last)) {
+            return last;
+        }
+        if (warnedUnknownInheritOrigin.add(player.getUniqueId())) {
+            addon.logWarning("Player " + player.getName() + " entered inherit world '" + world.getName()
+                    + "' with no known origin modality; falling back to '" + DEFAULT_WORLD_KEY + "'.");
+        }
+        return DEFAULT_WORLD_KEY;
+    }
+
+    /**
+     * Sets the player's tracked {@code currentKey} only if it is not yet populated.
+     * Used when entering an inherit world so a fresh join's origin key is preserved.
+     * @param player - player
+     * @param key - storage key of the origin world
+     */
+    public void setCurrentKeyIfAbsent(Player player, String key) {
+        if (player != null && key != null) {
+            currentKey.putIfAbsent(player.getUniqueId(), key);
+        }
+    }
+
+    /** Extracts the world/modality part of a key by stripping any {@code /islandId} suffix. */
+    private static String worldPart(String key) {
+        int slash = key.indexOf('/');
+        return slash >= 0 ? key.substring(0, slash) : key;
     }
 
     /**
@@ -256,7 +307,7 @@ public class Store {
         InventoryStorage store = getInv(player);
 
         String islandKey = (island != null) ? getStorageKey(player, world, island) : getStorageKey(player, world);
-        String worldKey = getOverworldName(world);
+        String worldKey = isInheritWorld(world) ? worldPart(islandKey) : getOverworldName(world);
         runSwitchCommands(player, worldKey);
 
         // Always track the island-level key so future saves and island detection work correctly
@@ -465,7 +516,7 @@ public class Store {
         // Use the current tracked key if available (ensures we save to the correct island slot),
         // otherwise compute from location
         String islandKey = currentKey.getOrDefault(player.getUniqueId(), getStorageKey(player, world));
-        String worldKey = getOverworldName(world);
+        String worldKey = isInheritWorld(world) ? worldPart(islandKey) : getOverworldName(world);
         // Persist the key so economy transactions for this player can be routed to the
         // world they were last in, even after they log out.
         store.setLastKey(islandKey);
@@ -554,8 +605,9 @@ public class Store {
             return;
         }
         InventoryStorage store = getInv(player);
-        String worldKey = getOverworldName(world);
-        String k = settings.isIslandsEnderChest() ? getStorageKey(player, world) : worldKey;
+        String islandKey = getStorageKey(player, world);
+        String worldKey = isInheritWorld(world) ? worldPart(islandKey) : getOverworldName(world);
+        String k = settings.isIslandsEnderChest() ? islandKey : worldKey;
         store.setEnderChest(k, snapshotEnderChest(player));
         store.setSavedAt(System.currentTimeMillis());
         persist(store, false);
@@ -1069,6 +1121,15 @@ public class Store {
         if (world == null || !addon.getWorlds().contains(world)) {
             return null;
         }
+        if (isInheritWorld(world)) {
+            String inherited = resolveInheritMoneyKey(player);
+            if (inherited == null || DEFAULT_WORLD_KEY.equals(inherited)) {
+                return null;
+            }
+            return addon.getSettings().isIslandsActive() && addon.getSettings().isIslandsMoney()
+                    ? inherited
+                    : worldPart(inherited);
+        }
         String overworldName = getOverworldName(world);
         Settings settings = addon.getSettings();
         if (!settings.isIslandsActive() || !settings.isIslandsMoney()) {
@@ -1085,6 +1146,21 @@ public class Store {
             return last;
         }
         return overworldName;
+    }
+
+    private String resolveInheritMoneyKey(OfflinePlayer player) {
+        Player online = player.getPlayer();
+        if (online != null) {
+            String current = currentKey.get(online.getUniqueId());
+            if (current != null) {
+                return current;
+            }
+        }
+        String last = getStorageObject(player.getUniqueId()).getLastKey();
+        if (last != null && !last.isEmpty() && !InvSwitcher.INHERIT_GROUP.equalsIgnoreCase(last)) {
+            return last;
+        }
+        return null;
     }
 
     /**
